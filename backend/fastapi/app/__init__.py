@@ -1,0 +1,1 @@
+"""Zeyoni FastAPI domain service."""

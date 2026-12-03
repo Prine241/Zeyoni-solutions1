@@ -1,0 +1,48 @@
+require('dotenv').config();
+
+function required(name) {
+  const value = process.env[name];
+  if (!value || !value.trim()) {
+    throw new Error(`Missing required environment variable: ${name}`);
+  }
+  return value.trim();
+}
+
+function loadConfig() {
+  const jwtSecret = required('JWT_SECRET');
+  if (jwtSecret.length < 32) {
+    throw new Error('JWT_SECRET must be at least 32 characters long');
+  }
+
+  const fastApiUrl = process.env.FASTAPI_URL || 'http://127.0.0.1:8000';
+  try {
+    new URL(fastApiUrl);
+  } catch {
+    throw new Error('FASTAPI_URL must be a valid URL');
+  }
+
+  const port = Number(process.env.PORT || 4000);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error('PORT must be an integer between 1 and 65535');
+  }
+
+  const appBaseUrl = process.env.APP_BASE_URL || 'http://localhost:5173';
+  try {
+    new URL(appBaseUrl);
+  } catch {
+    throw new Error('APP_BASE_URL must be a valid URL');
+  }
+
+  return {
+    nodeEnv: process.env.NODE_ENV || 'development',
+    port,
+    mongoUri: required('MONGODB_URI'),
+    mongoDb: required('MONGODB_DB'),
+    jwtSecret,
+    fastApiUrl: fastApiUrl.replace(/\/+$/, ''),
+    appBaseUrl: appBaseUrl.replace(/\/+$/, ''),
+    issuer: 'zeyoni',
+  };
+}
+
+module.exports = { loadConfig };

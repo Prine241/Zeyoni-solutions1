@@ -1,0 +1,98 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Start Zeyoni Node API",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"dev"
+			],
+			"options": {
+				"cwd": "${workspaceFolder}\\backend\\node-api"
+			},
+			"isBackground": true,
+			"problemMatcher": {
+				"owner": "zeyoni-node",
+				"pattern": {
+					"regexp": "^(?!x)x$",
+					"message": 0
+				},
+				"background": {
+					"activeOnStart": true,
+					"beginsPattern": ".*",
+					"endsPattern": "Node API listening on port \\d+"
+				}
+			}
+		},
+		{
+			"label": "Start Zeyoni FastAPI",
+			"type": "shell",
+			"command": "python",
+			"args": [
+				"-m",
+				"uvicorn",
+				"app.main:app",
+				"--reload",
+				"--host",
+				"127.0.0.1",
+				"--port",
+				"8000"
+			],
+			"options": {
+				"cwd": "${workspaceFolder}\\backend\\fastapi"
+			},
+			"isBackground": true,
+			"problemMatcher": {
+				"owner": "zeyoni-fastapi",
+				"pattern": {
+					"regexp": "^(?!x)x$",
+					"message": 0
+				},
+				"background": {
+					"activeOnStart": true,
+					"beginsPattern": ".*",
+					"endsPattern": "Application startup complete\\."
+				}
+			}
+		},
+		{
+			"label": "Start Zeyoni Frontend",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"dev",
+				"--",
+				"--host",
+				"127.0.0.1"
+			],
+			"options": {
+				"cwd": "${workspaceFolder}\\frontend"
+			},
+			"isBackground": true,
+			"problemMatcher": {
+				"owner": "zeyoni-vite",
+				"pattern": {
+					"regexp": "^(?!x)x$",
+					"message": 0
+				},
+				"background": {
+					"activeOnStart": true,
+					"beginsPattern": ".*",
+					"endsPattern": "http://127\\.0\\.0\\.1:5173"
+				}
+			}
+		},
+		{
+			"label": "Start Zeyoni Backends",
+			"dependsOn": [
+				"Start Zeyoni FastAPI",
+				"Start Zeyoni Node API"
+			],
+			"dependsOrder": "parallel",
+			"problemMatcher": []
+		}
+	]
+}
