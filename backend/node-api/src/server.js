@@ -10,8 +10,8 @@ async function start() {
     console.error(`MongoDB connection failed: ${error.message}`);
   }
 
-  const server = createApp(config).listen(config.port, () => {
-    console.log(`Node API listening on port ${config.port}`);
+  const server = createApp(config).listen(config.port, '0.0.0.0', () => {
+    console.log(`Node API running on ${config.port}`);
   });
 
   const shutdown = async () => {

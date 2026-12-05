@@ -6,15 +6,20 @@ test('MONGO_URI takes precedence and MONGODB_URI remains a fallback', () => {
   const previous = {
     MONGO_URI: process.env.MONGO_URI,
     MONGODB_URI: process.env.MONGODB_URI,
+    MONGODB_DB: process.env.MONGODB_DB,
     JWT_SECRET: process.env.JWT_SECRET,
+    PORT: process.env.PORT,
   };
 
   try {
     process.env.MONGO_URI = 'mongodb+srv://cluster.example';
     process.env.MONGODB_URI = 'mongodb://legacy-host';
+    process.env.MONGODB_DB = 'test';
     process.env.JWT_SECRET = 'test-secret-with-more-than-thirty-two-characters';
+    delete process.env.PORT;
 
     assert.equal(loadConfig().mongoUri, 'mongodb+srv://cluster.example');
+    assert.equal(loadConfig().port, 5000);
 
     delete process.env.MONGO_URI;
     assert.equal(loadConfig().mongoUri, 'mongodb://legacy-host');
