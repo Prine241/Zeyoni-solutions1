@@ -8,6 +8,14 @@ function required(name) {
   return value.trim();
 }
 
+function requiredMongoUri() {
+  const value = process.env.MONGO_URI || process.env.MONGODB_URI;
+  if (!value || !value.trim()) {
+    throw new Error('Missing required environment variable: MONGO_URI (or MONGODB_URI)');
+  }
+  return value.trim();
+}
+
 function loadConfig() {
   const jwtSecret = required('JWT_SECRET');
   if (jwtSecret.length < 32) {
@@ -36,7 +44,7 @@ function loadConfig() {
   return {
     nodeEnv: process.env.NODE_ENV || 'development',
     port,
-    mongoUri: required('MONGODB_URI'),
+    mongoUri: requiredMongoUri(),
     mongoDb: required('MONGODB_DB'),
     jwtSecret,
     fastApiUrl: fastApiUrl.replace(/\/+$/, ''),

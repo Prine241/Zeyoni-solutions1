@@ -9,7 +9,7 @@ load_dotenv()
 @lru_cache
 def get_settings() -> "Settings":
     return Settings(
-        mongodb_uri=os.getenv("MONGODB_URI", "mongodb://localhost:27017"),
+        mongodb_uri=os.getenv("MONGO_URI") or os.getenv("MONGODB_URI", "mongodb://localhost:27017"),
         mongodb_database=os.getenv("MONGODB_DATABASE", "zeyoni"),
         jwt_secret=os.getenv("JWT_SECRET", ""),
         private_data_encryption_key=os.getenv("PRIVATE_DATA_ENCRYPTION_KEY", ""),

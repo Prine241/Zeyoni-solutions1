@@ -8,10 +8,12 @@ hashes, and businesses; FastAPI remains responsible for domain CRUD.
 
 1. Install Node.js 18 or newer.
 2. From `backend/node-api`, run `npm install`.
-3. Copy `.env.example` to `.env`. Set `MONGODB_URI`, `MONGODB_DB`, and a randomly
+3. Copy `.env.example` to `.env`. Set `MONGO_URI`, `MONGODB_DB`, and a randomly
    generated `JWT_SECRET` of at least 32 characters. `FASTAPI_URL` defaults to
    `http://127.0.0.1:8000`; `PORT` defaults to `4000`.
-   Set `MONGODB_DB` to the same database name as FastAPI's `MONGODB_DATABASE`.
+   Set `MONGO_URI` to your MongoDB Atlas connection string and `MONGODB_DB` to
+   the same database name as FastAPI's `MONGODB_DATABASE`. `MONGODB_URI` is also
+   accepted for compatibility.
 4. Start FastAPI separately, then run `npm start` (or `npm run dev` while developing).
 
 `GET /api/health` reports whether MongoDB can be pinged. Authentication uses
@@ -21,7 +23,7 @@ FastAPI must use the same JWT secret and issuer (`zeyoni`).
 ## Provision the first owner
 
 Set `OWNER_EMAIL`, `OWNER_PASSWORD`, `OWNER_NAME`, `BUSINESS_NAME`, `BUSINESS_SLUG`,
-and `BUSINESS_INDUSTRY` in the environment, along with `MONGODB_URI` and
+and `BUSINESS_INDUSTRY` in the environment, along with `MONGO_URI` and
 `MONGODB_DB`, then run `npm run provision:owner`. The script normalizes the email
 and slug, hashes the password, and creates a business with Asia/Kolkata timezone,
 INR currency, and default opening hours before adding the owner. It does not create

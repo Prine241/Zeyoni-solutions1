@@ -16,7 +16,9 @@ Copy-Item .env.example .env
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Configure `MONGODB_URI`, `MONGODB_DATABASE`, and `JWT_SECRET` in `.env`.
+Configure `MONGO_URI`, `MONGODB_DATABASE`, and `JWT_SECRET` in `.env`.
+For MongoDB Atlas, set `MONGO_URI` to your cluster connection string. The backend
+also accepts the legacy `MONGODB_URI` variable.
 Use the same MongoDB database name and JWT secret in both backend `.env` files.
 For staff date-of-birth and clinic medical-record encryption, set
 `PRIVATE_DATA_ENCRYPTION_KEY` to a generated Fernet key. Generate one with:
@@ -27,7 +29,8 @@ python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().d
 
 Keep the key private, back it up securely, and keep it stable: encrypted records
 cannot be decrypted if this key is lost or changed.
-`GET /api/health` performs a MongoDB ping and reports database readiness.
+Startup pings MongoDB and fails fast if the configured database is unavailable.
+`GET /api/health` also performs a MongoDB ping and reports database readiness.
 Interactive OpenAPI documentation is available at `/docs`.
 
 Run the backend's timezone and report-period checks with

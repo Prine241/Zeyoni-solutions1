@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import logging
 from typing import AsyncIterator
 
 from fastapi import FastAPI, HTTPException, Request
@@ -8,12 +9,23 @@ from pymongo.errors import PyMongoError
 from app.config import get_settings
 
 
+logger = logging.getLogger(__name__)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     client = AsyncIOMotorClient(settings.mongodb_uri, serverSelectionTimeoutMS=3000)
+    database = client[settings.mongodb_database]
+    try:
+        await client.admin.command("ping")
+    except PyMongoError as error:
+        client.close()
+        raise RuntimeError("MongoDB connection failed during startup") from error
+
+    logger.info("Connected successfully to MongoDB")
     app.state.mongo_client = client
-    app.state.db = client[settings.mongodb_database]
+    app.state.db = database
     try:
         yield
     finally:

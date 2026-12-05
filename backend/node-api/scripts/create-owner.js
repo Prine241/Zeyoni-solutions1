@@ -23,8 +23,9 @@ async function main() {
   if (missing.length) {
     throw new Error(`Missing required environment variables: ${missing.join(', ')}`);
   }
-  if (!process.env.MONGODB_URI || !process.env.MONGODB_DB) {
-    throw new Error('MONGODB_URI and MONGODB_DB are required');
+  const mongoUri = process.env.MONGO_URI || process.env.MONGODB_URI;
+  if (!mongoUri || !mongoUri.trim() || !process.env.MONGODB_DB) {
+    throw new Error('MONGO_URI (or MONGODB_URI) and MONGODB_DB are required');
   }
 
   const email = process.env.OWNER_EMAIL.trim().toLowerCase();
@@ -33,7 +34,7 @@ async function main() {
     throw new Error('BUSINESS_SLUG must contain lowercase letters, numbers, and single hyphens');
   }
 
-  const database = await connectToDatabase(process.env.MONGODB_URI, process.env.MONGODB_DB);
+  const database = await connectToDatabase(mongoUri.trim(), process.env.MONGODB_DB);
   const businesses = database.collection('businesses');
   const users = database.collection('users');
   const [existingUser, existingBusiness] = await Promise.all([
