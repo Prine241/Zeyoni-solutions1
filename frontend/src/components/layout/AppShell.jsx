@@ -10,7 +10,7 @@ import { useAuthStore } from "@/store/auth.store";
 import { businessOptions } from "@/store/business.store";
 
 const navItems = [
-  { to: "/", label: "Dashboard", icon: LayoutDashboard },
+  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/calendar", label: "Calendar", icon: CalendarDays },
   { to: "/appointments", label: "Appointments", icon: Scissors },
   { to: "/services", label: "Services", icon: Scissors },

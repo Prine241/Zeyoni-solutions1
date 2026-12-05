@@ -7,6 +7,7 @@ import { RequireRole } from "./guards/RequireRole";
 const LoginPage = lazy(() => import("@/features/auth/LoginPage"));
 const RegisterPage = lazy(() => import("@/features/auth/RegisterPage"));
 const AcceptInvitePage = lazy(() => import("@/features/auth/AcceptInvitePage"));
+const HomePage = lazy(() => import("@/features/home/HomePage"));
 const DashboardPage = lazy(() => import("@/features/dashboard/DashboardPage"));
 const CalendarPage = lazy(() => import("@/features/calendar/CalendarPage"));
 const ServicesPage = lazy(() => import("@/features/services/ServicesPage"));
@@ -26,6 +27,7 @@ const wrap = (el) => <Suspense fallback={null}>{el}</Suspense>;
 
 export const router = createBrowserRouter([
   // Public routes (customers, no login)
+  { path: "/", element: wrap(<HomePage />) },
   { path: "/book/:slug", element: wrap(<BookingPage />) },
   { path: "/login", element: wrap(<LoginPage />) },
   { path: "/register", element: wrap(<RegisterPage />) },
@@ -41,7 +43,7 @@ export const router = createBrowserRouter([
           {
             element: <RequireRole roles={["owner"]} />,
             children: [
-              { path: "/", element: wrap(<DashboardPage />) },
+              { path: "/dashboard", element: wrap(<DashboardPage />) },
               { path: "/calendar", element: wrap(<CalendarPage />) },
               { path: "/services", element: wrap(<ServicesPage />) },
               { path: "/staff", element: wrap(<StaffPage />) },

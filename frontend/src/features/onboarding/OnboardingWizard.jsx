@@ -50,7 +50,7 @@ export default function OnboardingWizard() {
       });
       await queryClient.invalidateQueries();
       toast.success("Business setup complete.");
-      navigate("/", { replace: true });
+      navigate("/dashboard", { replace: true });
     } catch (saveError) {
       toast.error(getApiErrorMessage(saveError, "Unable to save the service."));
     } finally {
@@ -65,7 +65,14 @@ export default function OnboardingWizard() {
         <p className="text-sm font-semibold text-violet-700">STEP {step} OF {steps.length}</p><h1 className="mt-2 text-2xl font-bold">{steps[step - 1][0]}</h1>
         {step === 1 && <div className="mt-6 grid gap-4"><label className="text-sm font-medium">Business name<input name="businessName" required minLength="2" defaultValue={business.name} className="mt-2 w-full rounded-lg border px-4 py-3"/></label><label className="text-sm font-medium">Business type<input value={businessOptions.find((option) => option.value === business.industry)?.label || business.industry || "Not set"} readOnly className="mt-2 w-full rounded-lg border bg-slate-50 px-4 py-3 text-slate-600"/></label><p className="text-xs text-slate-500">Business type is set during registration and can’t be changed later. Business timezone: {business.timezone}. Currency: {business.currency}.</p></div>}
         {step === 2 && <div className="mt-6 grid gap-4"><p className="text-sm text-slate-600">Add a real service to enable customers to book with you.</p><label className="text-sm font-medium">Service or class name<input name="serviceName" required minLength="2" className="mt-2 w-full rounded-lg border px-4 py-3"/></label><label className="text-sm font-medium">Category<input name="category" className="mt-2 w-full rounded-lg border px-4 py-3"/></label><div className="grid gap-4 sm:grid-cols-2"><label className="text-sm font-medium">Duration<select name="duration" defaultValue="60" className="mt-2 w-full rounded-lg border px-4 py-3"><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option><option value="90">90 minutes</option></select></label><label className="text-sm font-medium">Price (INR)<input name="price" type="number" min="0" step="0.01" required className="mt-2 w-full rounded-lg border px-4 py-3"/></label></div></div>}
-        <div className="mt-8 flex justify-between">{step > 1 ? <button type="button" onClick={() => setStep(1)} className="rounded-lg border px-5 py-2.5 text-sm font-semibold">Back</button> : <button type="button" onClick={() => navigate("/")} className="text-sm font-semibold text-slate-500">Skip setup</button>}<button disabled={isSaving} className="rounded-lg bg-violet-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{step === 2 ? (isSaving ? "Saving..." : "Finish setup") : "Continue"}</button></div>
+        <div className="mt-8 flex justify-between">
+          {step > 1
+            ? <button type="button" onClick={() => setStep(1)} className="rounded-lg border px-5 py-2.5 text-sm font-semibold">Back</button>
+            : <button type="button" onClick={() => navigate("/dashboard")} className="text-sm font-semibold text-slate-500">Skip setup</button>}
+          <button disabled={isSaving} className="rounded-lg bg-violet-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
+            {step === 2 ? (isSaving ? "Saving..." : "Finish setup") : "Continue"}
+          </button>
+        </div>
       </form>
     </div>
   );
