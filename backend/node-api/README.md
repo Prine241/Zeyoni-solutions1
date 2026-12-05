@@ -11,9 +11,9 @@ hashes, and businesses; FastAPI remains responsible for domain CRUD.
 3. Copy `.env.example` to `.env`. Set `MONGO_URI`, `MONGODB_DB`, and a randomly
    generated `JWT_SECRET` of at least 32 characters. `FASTAPI_URL` defaults to
    `http://127.0.0.1:8000`; `PORT` defaults to `5000`.
-   Set `MONGO_URI` to your MongoDB Atlas connection string and `MONGODB_DB` to
-   the same database name as FastAPI's `MONGODB_DATABASE`. `MONGODB_URI` is also
-   accepted for compatibility.
+   Set `MONGO_URI` to the same MongoDB cluster used by FastAPI and `MONGODB_DB`
+   to the same database name as FastAPI's `MONGODB_DATABASE`. `MONGODB_URI` is
+   also accepted for compatibility.
 4. Start FastAPI separately, then run `npm start` (or `npm run dev` while developing).
 
 `GET /api/health` reports whether MongoDB can be pinged. Authentication uses

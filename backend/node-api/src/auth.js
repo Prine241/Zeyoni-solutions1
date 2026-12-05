@@ -61,6 +61,14 @@ function verifyToken(token, config, tokenUse) {
   return claims;
 }
 
+function accessTokenMatchesUser(claims, user) {
+  const staffId = user.staffId == null ? undefined : user.staffId.toString();
+  return claims.sub === user._id.toString()
+    && claims.business_id === String(user.businessId)
+    && claims.role === user.role
+    && claims.staff_id === staffId;
+}
+
 function requireAccessToken(config) {
   return (request, response, next) => {
     const token = request.cookies[ACCESS_COOKIE];
@@ -82,6 +90,7 @@ module.exports = {
   REFRESH_COOKIE,
   REFRESH_SECONDS,
   clearAuthCookies,
+  accessTokenMatchesUser,
   createTokenPair,
   hashToken,
   requireAccessToken,

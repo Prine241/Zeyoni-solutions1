@@ -3,7 +3,7 @@ import unittest
 from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase, mock
 
-from pymongo.errors import PyMongoError
+from pymongo.errors import CollectionInvalid, PyMongoError
 
 from app import database
 from app.config import get_settings
@@ -21,10 +21,25 @@ class FakeMongoAdmin:
         return {"ok": 1}
 
 
+class FakeMongoDatabase:
+    def __init__(self, collection_names=()):
+        self.collection_names = set(collection_names)
+        self.created_collections = []
+
+    async def list_collection_names(self):
+        return list(self.collection_names)
+
+    async def create_collection(self, name):
+        if name in self.collection_names:
+            raise CollectionInvalid(f"Collection {name} already exists")
+        self.collection_names.add(name)
+        self.created_collections.append(name)
+
+
 class FakeMongoClient:
     def __init__(self, error=None):
         self.admin = FakeMongoAdmin(error)
-        self.database = object()
+        self.database = FakeMongoDatabase(("users",))
         self.closed = False
 
     def __getitem__(self, name):
@@ -51,6 +66,11 @@ class MongoStartupTests(IsolatedAsyncioTestCase):
                 self.assertIs(app.state.mongo_client, client)
                 self.assertIs(app.state.db, client.database)
                 self.assertEqual(client.admin.command_calls, ["ping"])
+                self.assertEqual(
+                    client.database.collection_names,
+                    set(database.REQUIRED_COLLECTIONS),
+                )
+                self.assertNotIn("users", client.database.created_collections)
                 self.assertFalse(client.closed)
 
         self.assertTrue(client.closed)

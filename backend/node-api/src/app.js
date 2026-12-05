@@ -6,6 +6,7 @@ const { ObjectId } = require('mongodb');
 const {
   REFRESH_COOKIE,
   REFRESH_SECONDS,
+  accessTokenMatchesUser,
   clearAuthCookies,
   createTokenPair,
   hashToken,
@@ -328,9 +329,12 @@ function createApp(config) {
       const user = await getDatabase().collection('users').findOne({
         _id: new ObjectId(request.auth.sub),
       });
-      if (!user) {
+      if (!user || !accessTokenMatchesUser(request.auth, user)) {
         clearAuthCookies(response, config);
-        return response.status(401).json({ error: 'unauthorized', message: 'User no longer exists' });
+        return response.status(401).json({
+          error: 'unauthorized',
+          message: user ? 'Session no longer matches the account' : 'User no longer exists',
+        });
       }
       return response.json({ user: publicUser(user) });
     } catch (error) {

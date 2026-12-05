@@ -19,7 +19,8 @@ uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 Configure `MONGO_URI`, `MONGODB_DATABASE`, and `JWT_SECRET` in `.env`.
 For MongoDB Atlas, set `MONGO_URI` to your cluster connection string. The backend
 also accepts the legacy `MONGODB_URI` variable.
-Use the same MongoDB database name and JWT secret in both backend `.env` files.
+Use the same MongoDB cluster URI, database name, and JWT secret in both backend
+`.env` files so Node-created business records are visible to FastAPI.
 For staff date-of-birth and clinic medical-record encryption, set
 `PRIVATE_DATA_ENCRYPTION_KEY` to a generated Fernet key. Generate one with:
 
@@ -29,7 +30,11 @@ python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().d
 
 Keep the key private, back it up securely, and keep it stable: encrypted records
 cannot be decrypted if this key is lost or changed.
-Startup pings MongoDB and fails fast if the configured database is unavailable.
+Startup pings MongoDB and creates empty collections for appointments, attendance,
+customers, medical records, services, staff, and users. This makes the
+collections visible in MongoDB before records are added; startup does not seed
+any business data. Startup fails fast if the database is unavailable or the
+collections cannot be initialized.
 `GET /api/health` also performs a MongoDB ping and reports database readiness.
 Interactive OpenAPI documentation is available at `/docs`.
 
@@ -43,7 +48,7 @@ issuer `zeyoni`. The token must contain `sub`, string ObjectId `business_id`,
 and `role`. Every private query is scoped by the claim's `business_id`.
 Public business availability and booking routes do not require a token.
 
-MongoDB collections used: `businesses`, `services`, `staff`, `customers`, and
+MongoDB collections used: `businesses`, `users`, `services`, `staff`, `customers`, and
 `appointments`, plus `attendance` and `medical_records`. Domain records use BSON ObjectIds and are serialized as string
 `id` values. Prices are integer INR paise. Appointment start/end values are
 stored as UTC datetimes; timezone interpretation for business hours defaults

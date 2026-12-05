@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createTokenPair, verifyToken } = require('../src/auth');
+const { accessTokenMatchesUser, createTokenPair, verifyToken } = require('../src/auth');
 const { validateRegistration } = require('../src/app');
 
 const config = {
@@ -22,6 +22,23 @@ test('access tokens are accepted by the shared FastAPI contract', () => {
   assert.equal(claims.business_id, user.businessId);
   assert.equal(claims.iss, 'zeyoni');
   assert.equal(claims.token_use, 'access');
+});
+
+test('access tokens must match the current user business and role', () => {
+  const user = {
+    _id: '507f1f77bcf86cd799439011',
+    businessId: '507f1f77bcf86cd799439012',
+    role: 'owner',
+  };
+  const claims = {
+    sub: user._id,
+    business_id: user.businessId,
+    role: user.role,
+  };
+
+  assert.equal(accessTokenMatchesUser(claims, user), true);
+  assert.equal(accessTokenMatchesUser({ ...claims, business_id: '507f1f77bcf86cd799439013' }, user), false);
+  assert.equal(accessTokenMatchesUser({ ...claims, role: 'clinician' }, user), false);
 });
 
 test('refresh tokens cannot be used as access tokens', () => {
