@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { getApiErrorMessage } from "@/features/api";
 import { businessOptions } from "@/store/business.store";
 import { useAuthStore } from "@/store/auth.store";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 
 function toSlug(value) {
   return value
@@ -68,8 +69,7 @@ export default function RegisterPage() {
         <div className="auth-orb auth-orb-two" />
         <div className="relative z-10 flex items-center justify-between gap-4">
           <Link to="/" className="flex items-center gap-3" aria-label="Zeyoni home">
-            <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white text-base font-black text-[#6d4aff] shadow-[0_12px_30px_rgba(109,74,255,.28)]">Z</span>
-            <span className="text-xl font-bold tracking-tight">Zeyoni</span>
+            <BrandLogo inverse />
           </Link>
           <Link to="/" aria-label="Back to home" className="auth-home-link auth-home-link-dark inline-flex">
             <ArrowLeft size={16} className="transition-transform" />
@@ -107,6 +107,7 @@ export default function RegisterPage() {
         </Link>
         <form onSubmit={handleSubmit} className="auth-card w-full max-w-[680px] animate-[authIn_.65s_ease-out_both] rounded-[28px] border border-white/70 bg-white/90 p-6 shadow-[0_24px_80px_rgba(35,29,68,.10)] backdrop-blur-xl sm:p-8">
           <div className="mb-7">
+            <div className="mb-6 lg:hidden"><BrandLogo /></div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#6241e7]">Create your workspace</p>
             <h2 className="mt-3 text-3xl font-semibold tracking-[-0.035em] text-slate-950 sm:text-4xl">Start your Zeyoni account</h2>
           </div>

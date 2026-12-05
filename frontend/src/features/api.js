@@ -38,6 +38,11 @@ export const dataApi = {
   getAppointments: async (params) => items(await request(api.get("/data/appointments", { params })), "appointments"),
   createAppointment: (payload) => request(api.post("/data/appointments", payload)),
   updateAppointment: (id, payload) => request(api.patch(`/data/appointments/${id}`, payload)),
+  getAppointmentAvailability: async (params) => {
+    const data = await request(api.get("/data/availability", { params }));
+    if (!Array.isArray(data.slots)) throw new Error("The server returned invalid appointment availability.");
+    return data.slots;
+  },
   getAvailability: async (slug, params) => {
     const data = await request(api.get(`/data/public/businesses/${encodeURIComponent(slug)}/availability`, { params }));
     if (!Array.isArray(data.slots)) throw new Error("The server returned invalid availability data.");

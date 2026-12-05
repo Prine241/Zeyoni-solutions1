@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowLeft, ArrowRight, CalendarDays, Eye, EyeOff, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, ShieldCheck, Sparkles } from "lucide-react";
 import { api } from "@/lib/api";
 import { getApiErrorMessage } from "@/features/api";
 import { useAuthStore } from "@/store/auth.store";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -41,8 +42,7 @@ export default function LoginPage() {
         <div className="auth-orb auth-orb-two" />
         <div className="relative z-10 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-3" aria-label="Zeyoni home">
-            <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white text-base font-black text-[#6d4aff] shadow-[0_12px_30px_rgba(109,74,255,.28)]">Z</span>
-            <span className="text-xl font-bold tracking-tight">Zeyoni</span>
+            <BrandLogo inverse />
           </Link>
           <Link to="/" aria-label="Back to home" className="auth-home-link auth-home-link-dark inline-flex">
             <ArrowLeft size={16} className="transition-transform" />
@@ -86,9 +86,7 @@ export default function LoginPage() {
         </Link>
         <form onSubmit={handleSubmit} className="auth-card w-full max-w-[440px] animate-[authIn_.65s_ease-out_both] rounded-[28px] border border-white/70 bg-white/90 p-6 shadow-[0_24px_80px_rgba(35,29,68,.10)] backdrop-blur-xl sm:p-9">
           <div className="mb-8">
-            <div className="mb-5 grid h-12 w-12 place-items-center rounded-2xl bg-[#eeeaff] text-[#6241e7] lg:hidden">
-              <CalendarDays size={22} />
-            </div>
+            <div className="mb-6 lg:hidden"><BrandLogo /></div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#6241e7]">Welcome back</p>
             <h2 className="mt-3 text-3xl font-semibold tracking-[-0.035em] text-slate-950 sm:text-4xl">Sign in to Zeyoni</h2>
             <p className="mt-3 text-sm leading-6 text-slate-500">Enter your details to open your workspace.</p>

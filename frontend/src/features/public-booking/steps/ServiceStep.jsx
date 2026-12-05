@@ -1,7 +1,7 @@
 import { useBookingStore } from "../bookingStore";
 import { formatMoney } from "@/lib/money";
 
-export default function ServiceStep({ services }) {
+export default function ServiceStep({ services, currency, industry }) {
   const choose = useBookingStore((s) => s.choose);
 
   if (!services?.length) {
@@ -24,10 +24,18 @@ export default function ServiceStep({ services }) {
             {svc.description && (
               <p className="mt-1 text-sm text-gray-500">{svc.description}</p>
             )}
-            <p className="mt-1 text-sm text-gray-500">{svc.durationMin} min</p>
+            <p className="mt-1 text-sm text-gray-500">
+              {industry === "clinic"
+                ? "Available appointment times depend on your doctor's schedule."
+                : `${svc.durationMin} min per session`}
+              {svc.billingType === "30_day_pass" && " · one-time fee covers sessions for 30 days"}
+            </p>
           </div>
           <span className="shrink-0 font-semibold text-violet-700">
-            {formatMoney(svc.pricePaise, svc.currency || "INR")}
+            {formatMoney(svc.pricePaise, currency || "INR")}
+            <span className="mt-1 block text-right text-xs font-normal text-gray-500">
+              {svc.billingType === "30_day_pass" ? "30-day pass" : "per session"}
+            </span>
           </span>
         </button>
       ))}

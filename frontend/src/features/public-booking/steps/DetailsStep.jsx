@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useBookingStore } from "../bookingStore";
 import { createBooking } from "../api";
 import { getApiErrorMessage } from "@/features/api";
+import { formatMoney } from "@/lib/money";
 
 const schema = z.object({
   name: z.string().trim().min(2, "Please enter your name"),
@@ -17,7 +18,7 @@ const schema = z.object({
     .max(20, "Phone number is too long"),
 });
 
-export default function DetailsStep({ slug }) {
+export default function DetailsStep({ slug, currency, industry }) {
   const service = useBookingStore((s) => s.service);
   const staff = useBookingStore((s) => s.staff);
   const slot = useBookingStore((s) => s.slot);
@@ -58,7 +59,21 @@ export default function DetailsStep({ slug }) {
     <section className="space-y-4">
       <div className="rounded-xl border bg-white p-4 text-sm">
         <p className="font-medium">{service.name}</p>
-        <p className="text-gray-500">{service.durationMin} min</p>
+        <p className="text-gray-500">
+          {industry === "clinic"
+            ? "Time is selected from your doctor's available hours."
+            : `${service.durationMin} min per session`}
+        </p>
+        {service.billingType === "30_day_pass" && (
+          <>
+            <p className="mt-1 font-medium text-violet-700">
+              One-time 30-day pass fee: {formatMoney(service.pricePaise, currency || "INR")}
+            </p>
+            <p className="text-xs text-gray-500">
+              If your account already has an active pass, this session is included.
+            </p>
+          </>
+        )}
       </div>
 
       <form onSubmit={handleSubmit((values) => mutation.mutate(values))} className="space-y-4">

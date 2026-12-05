@@ -93,6 +93,7 @@ def service_json(document: dict[str, Any]) -> dict[str, Any]:
         "category": document.get("category", ""),
         "durationMin": int(document.get("durationMin", document.get("durationMinutes", 0))),
         "pricePaise": int(document.get("pricePaise", 0)),
+        "billingType": document.get("billingType", "per_session"),
         "active": bool(document.get("active", True)),
     }
 
@@ -112,6 +113,7 @@ def staff_json(document: dict[str, Any]) -> dict[str, Any]:
         "employeeId": document.get("employeeId", ""),
         "dateOfBirth": date_of_birth,
         "monthlySalaryPaise": int(document.get("monthlySalaryPaise", 0)),
+        "workingHours": document.get("workingHours"),
         "active": bool(document.get("active", True)),
     }
 
@@ -219,6 +221,7 @@ def appointment_json(document: dict[str, Any]) -> dict[str, Any]:
         "customerId": str(document["customerId"]) if document.get("customerId") else None,
         "serviceId": str(document.get("serviceId", "")),
         "serviceName": document.get("serviceName", ""),
+        "billingType": document.get("billingType", "per_session"),
         "staffId": str(document["staffId"]) if document.get("staffId") else None,
         "staffName": document.get("staffName", ""),
         "startAt": start_at.isoformat() if isinstance(start_at, datetime) else None,
@@ -228,6 +231,20 @@ def appointment_json(document: dict[str, Any]) -> dict[str, Any]:
         "paidAmountPaise": appointment_paid_amount(document),
         "paymentMethod": document.get("paymentMethod"),
         "paidAt": paid_at.isoformat() if paid_at else None,
+        "fitnessPassId": str(document["fitnessPassId"]) if document.get("fitnessPassId") else None,
+        "includedInFitnessPass": bool(document.get("includedInFitnessPass", False)),
+        "fitnessPassPurchase": bool(document.get("fitnessPassPurchase", False)),
+        "fitnessPassStatus": document.get("fitnessPassStatus"),
+        "fitnessPassStartsAt": (
+            as_utc_datetime(document.get("fitnessPassStartsAt")).isoformat()
+            if as_utc_datetime(document.get("fitnessPassStartsAt"))
+            else None
+        ),
+        "fitnessPassExpiresAt": (
+            as_utc_datetime(document.get("fitnessPassExpiresAt")).isoformat()
+            if as_utc_datetime(document.get("fitnessPassExpiresAt"))
+            else None
+        ),
     }
 
 
@@ -238,7 +255,7 @@ def appointment_payment_status(document: dict[str, Any]) -> str:
 
 
 def appointment_paid_amount(document: dict[str, Any]) -> int:
-    if appointment_payment_status(document) == "unpaid":
+    if appointment_payment_status(document) in {"unpaid", "included"}:
         return 0
     return int(document.get("paidAmountPaise", document.get("pricePaise", 0)))
 
@@ -256,6 +273,11 @@ def validate_payment_update(appointment: dict[str, Any], changes: dict[str, Any]
     payment_fields = {"paymentStatus", "paidAmountPaise", "paymentMethod"}
     if not payment_fields.intersection(changes):
         return
+    if appointment.get("includedInFitnessPass"):
+        raise HTTPException(
+            status_code=409,
+            detail="This session is covered by a fitness pass and cannot be billed separately",
+        )
 
     current_status = appointment_payment_status(appointment)
     next_status = changes.get("paymentStatus", current_status)
@@ -267,6 +289,11 @@ def validate_payment_update(appointment: dict[str, Any], changes: dict[str, Any]
             raise HTTPException(status_code=422, detail="Enter the amount received")
         if next_method not in {"cash", "upi"}:
             raise HTTPException(status_code=422, detail="Choose cash or UPI for the payment")
+        if appointment.get("fitnessPassPurchase") and next_amount < int(appointment.get("pricePaise", 0)):
+            raise HTTPException(
+                status_code=422,
+                detail="A 30-day pass must be paid in full before it is activated",
+            )
     elif next_amount != 0 or next_method is not None:
         raise HTTPException(status_code=422, detail="Unpaid appointments cannot have a payment amount or method")
 
@@ -327,8 +354,13 @@ def report_periods(report_range: Literal["weekly", "monthly"], today: date) -> l
     return [date(month // 12, month % 12 + 1, 1) for month in month_numbers]
 
 
-def opening_intervals(business: dict[str, Any], day: date, zone: ZoneInfo) -> list[tuple[datetime, datetime]]:
-    hours = business.get("openingHours")
+def opening_intervals(
+    business: dict[str, Any],
+    day: date,
+    zone: ZoneInfo,
+    hours_override: dict[str, list[dict[str, str]]] | None = None,
+) -> list[tuple[datetime, datetime]]:
+    hours = hours_override if hours_override is not None else business.get("openingHours")
     if hours is None:
         hours = DEFAULT_OPENING_HOURS
     ranges = hours.get(day.strftime("%A").lower(), [])
@@ -348,10 +380,134 @@ def opening_intervals(business: dict[str, Any], day: date, zone: ZoneInfo) -> li
 
 
 def within_opening_hours(
-    business: dict[str, Any], start: datetime, end: datetime, zone: ZoneInfo
+    business: dict[str, Any],
+    start: datetime,
+    end: datetime,
+    zone: ZoneInfo,
+    hours_override: dict[str, list[dict[str, str]]] | None = None,
 ) -> bool:
     local_day = start.astimezone(zone).date()
-    return any(open_at <= start and end <= close_at for open_at, close_at in opening_intervals(business, local_day, zone))
+    return any(
+        open_at <= start and end <= close_at
+        for open_at, close_at in opening_intervals(
+            business, local_day, zone, hours_override
+        )
+    )
+
+
+def staff_working_hours(
+    business: dict[str, Any], staff: dict[str, Any] | None
+) -> dict[str, list[dict[str, str]]] | None:
+    if business.get("industry") != "clinic" or staff is None:
+        return None
+    return staff.get("workingHours")
+
+
+def within_staff_hours(
+    business: dict[str, Any],
+    staff: dict[str, Any],
+    start: datetime,
+    end: datetime,
+    zone: ZoneInfo,
+) -> bool:
+    local_day = start.astimezone(zone).date()
+    return any(
+        open_at <= start and end <= close_at
+        for open_at, close_at in opening_intervals(
+            business, local_day, zone, staff_working_hours(business, staff)
+        )
+    )
+
+
+def as_utc_datetime(value: Any) -> datetime | None:
+    if not isinstance(value, datetime):
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def fitness_pass_covers(fitness_pass: dict[str, Any], start: datetime) -> bool:
+    if fitness_pass.get("status") in {"pending_payment", "cancelled"}:
+        return False
+    pass_start = as_utc_datetime(fitness_pass.get("startsAt"))
+    pass_expiry = as_utc_datetime(fitness_pass.get("expiresAt"))
+    return (
+        pass_start is not None
+        and pass_expiry is not None
+        and pass_start <= start < pass_expiry
+    )
+
+
+async def activate_pending_fitness_pass(
+    db: AsyncIOMotorDatabase,
+    bid: ObjectId,
+    appointment: dict[str, Any],
+) -> tuple[datetime, datetime] | None:
+    customer_id = appointment.get("customerId")
+    if (
+        not appointment.get("fitnessPassPurchase")
+        or customer_id is None
+        or appointment.get("status") != "completed"
+        or appointment_payment_status(appointment) != "paid"
+        or appointment_paid_amount(appointment) < int(appointment.get("pricePaise", 0))
+    ):
+        return None
+    customer = await db.customers.find_one({
+        "_id": customer_id,
+        "businessId": bid,
+    })
+    fitness_pass = (customer or {}).get("fitnessPass") or {}
+    if (
+        fitness_pass.get("status") != "pending_payment"
+        or fitness_pass.get("purchaseAppointmentId") != appointment.get("_id")
+    ):
+        return None
+
+    now = datetime.now(timezone.utc)
+    appointment_start = as_utc_datetime(appointment.get("startAt"))
+    starts_at = max(now, appointment_start) if appointment_start else now
+    expires_at = starts_at + timedelta(days=30)
+    pass_id = fitness_pass.get("id")
+    activation_query = {
+        "_id": customer_id,
+        "businessId": bid,
+        "fitnessPass.purchaseAppointmentId": appointment["_id"],
+        "fitnessPass.status": "pending_payment",
+    }
+    activation_changes = {
+        "fitnessPass.status": "active",
+        "fitnessPass.startsAt": starts_at,
+        "fitnessPass.expiresAt": expires_at,
+    }
+    if pass_id is not None:
+        activation_query["fitnessPassHistory.id"] = pass_id
+        activation_query["fitnessPassHistory.status"] = "pending_payment"
+        activation_changes.update({
+            "fitnessPassHistory.$.status": "active",
+            "fitnessPassHistory.$.startsAt": starts_at,
+            "fitnessPassHistory.$.expiresAt": expires_at,
+        })
+    result = await db.customers.update_one(
+        activation_query,
+        {"$set": activation_changes},
+    )
+    if result.matched_count == 0:
+        return None
+    return starts_at, expires_at
+
+
+def validate_service_billing_type(
+    business: dict[str, Any], service: dict[str, Any]
+) -> None:
+    if (
+        service.get("billingType", "per_session") == "30_day_pass"
+        and business.get("industry") != "fitness"
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="30-day passes are only available for fitness services",
+        )
 
 
 async def appointments_for_day(
@@ -400,22 +556,35 @@ async def available_slots(
         staff_members = await db.staff.find(
             {"businessId": bid, "active": {"$ne": False}}
         ).sort("_id", 1).to_list(length=None)
-    staff_ids: list[ObjectId | None] = [member["_id"] for member in staff_members] or [None]
+    staff_options: list[tuple[ObjectId | None, dict[str, Any] | None]] = [
+        (member["_id"], member) for member in staff_members
+    ] or [(None, None)]
     existing = await appointments_for_day(db, bid, day, zone)
     slots: list[dict[str, Any]] = []
     now = datetime.now(timezone.utc)
+    is_clinic = business.get("industry") == "clinic"
+    step_minutes = 60 if is_clinic else 15
     for opens, closes in opening_intervals(business, day, zone):
-        candidate = opens
+        candidate_local = opens.astimezone(zone)
+        if is_clinic:
+            candidate_local = candidate_local.replace(minute=0, second=0, microsecond=0)
+            if candidate_local.astimezone(timezone.utc) < opens:
+                candidate_local += timedelta(hours=1)
+        candidate = candidate_local.astimezone(timezone.utc)
         while candidate + timedelta(minutes=duration) <= closes:
             ends = candidate + timedelta(minutes=duration)
             if candidate > now:
-                for staff_id in staff_ids:
-                    if not overlaps(existing, candidate, ends, staff_id):
+                for staff_id, staff_member in staff_options:
+                    within_staff_schedule = (
+                        staff_member is None
+                        or within_staff_hours(business, staff_member, candidate, ends, zone)
+                    )
+                    if within_staff_schedule and not overlaps(existing, candidate, ends, staff_id):
                         slots.append({
                             "startAt": candidate.isoformat(),
                             "staffId": str(staff_id) if staff_id else None,
                         })
-            candidate += timedelta(minutes=15)
+            candidate += timedelta(minutes=step_minutes)
     slots.sort(key=lambda slot: (slot["startAt"], slot["staffId"] or ""))
     return slots
 
@@ -438,21 +607,32 @@ async def create_appointment(
     end = start + timedelta(minutes=duration_minutes(service))
     if start <= datetime.now(timezone.utc):
         raise HTTPException(status_code=409, detail="Appointments must start in the future")
+    if business.get("industry") == "clinic" and (
+        start.astimezone(zone).minute != 0
+        or start.astimezone(zone).second != 0
+        or start.astimezone(zone).microsecond != 0
+    ):
+        raise HTTPException(status_code=409, detail="Clinic appointments must start on the hour")
     if not within_opening_hours(business, start, end, zone):
         raise HTTPException(status_code=409, detail="Appointment is outside business opening hours")
 
     if staff_id:
         staff = await scoped_staff(db, bid, staff_id)
+        if not within_staff_hours(business, staff, start, end, zone):
+            raise HTTPException(status_code=409, detail="Appointment is outside the doctor's availability")
         selected_staff_id = staff["_id"]
     else:
         staff_members = await db.staff.find(
             {"businessId": bid, "active": {"$ne": False}}
         ).sort("_id", 1).to_list(length=None)
+        existing = await appointments_for_day(db, bid, start.astimezone(zone).date(), zone)
         selected_staff_id = None
         staff = None
         for candidate in staff_members:
-            existing = await appointments_for_day(db, bid, start.astimezone(zone).date(), zone)
-            if not overlaps(existing, start, end, candidate["_id"]):
+            if (
+                within_staff_hours(business, candidate, start, end, zone)
+                and not overlaps(existing, start, end, candidate["_id"])
+            ):
                 staff = candidate
                 selected_staff_id = candidate["_id"]
                 break
@@ -467,26 +647,149 @@ async def create_appointment(
     if overlaps(existing, start, end, selected_staff_id):
         raise HTTPException(status_code=409, detail="Appointment overlaps an existing appointment")
 
+    included_in_pass = False
+    pass_starts_at = None
+    pass_expires_at = None
+    fitness_pass_id = None
+    purchase_pass = None
+    is_fitness_pass = (
+        business.get("industry") == "fitness"
+        and service.get("billingType", "per_session") == "30_day_pass"
+    )
+    if is_fitness_pass:
+        if customer_id is None:
+            raise HTTPException(
+                status_code=422,
+                detail="Customer details are required for a 30-day fitness pass",
+            )
+        customer = await db.customers.find_one({"_id": customer_id, "businessId": bid})
+        if customer is None:
+            raise HTTPException(status_code=404, detail="Customer not found")
+        existing_pass = customer.get("fitnessPass") or {}
+        pass_expires_at = as_utc_datetime(existing_pass.get("expiresAt"))
+        if fitness_pass_covers(existing_pass, start):
+            included_in_pass = True
+            pass_starts_at = as_utc_datetime(existing_pass.get("startsAt"))
+            fitness_pass_id = existing_pass.get("id")
+            if fitness_pass_id is None:
+                fitness_pass_id = ObjectId()
+                history_entry = {**existing_pass, "id": fitness_pass_id}
+                await db.customers.update_one(
+                    {
+                        "_id": customer_id,
+                        "businessId": bid,
+                        "fitnessPass.id": {"$exists": False},
+                        "fitnessPass.startsAt": existing_pass.get("startsAt"),
+                        "fitnessPass.expiresAt": existing_pass.get("expiresAt"),
+                    },
+                    {
+                        "$set": {"fitnessPass.id": fitness_pass_id},
+                        "$push": {"fitnessPassHistory": history_entry},
+                    },
+                )
+                customer = await db.customers.find_one(
+                    {"_id": customer_id, "businessId": bid}
+                )
+                fitness_pass_id = (customer or {}).get("fitnessPass", {}).get("id")
+                if fitness_pass_id is None:
+                    raise HTTPException(
+                        status_code=409,
+                        detail="Unable to link this session to the active fitness pass; please retry",
+                    )
+        else:
+            purchase_pass = {
+                "id": ObjectId(),
+                "serviceName": service.get("name", ""),
+                "pricePaise": int(service.get("pricePaise", 0)),
+                "startsAt": start,
+                "expiresAt": start + timedelta(days=30),
+                "status": "pending_payment",
+            }
+            fitness_pass_id = purchase_pass["id"]
+            customer = await db.customers.find_one_and_update(
+                {
+                    "_id": customer_id,
+                    "businessId": bid,
+                    "$or": [
+                        {"fitnessPass.expiresAt": {"$exists": False}},
+                        {"fitnessPass.expiresAt": {"$lte": start}},
+                        {"fitnessPass.status": "cancelled"},
+                    ],
+                },
+                {
+                    "$set": {"fitnessPass": purchase_pass},
+                    "$push": {"fitnessPassHistory": purchase_pass.copy()},
+                },
+                return_document=ReturnDocument.AFTER,
+            )
+            if customer is None:
+                customer = await db.customers.find_one(
+                    {"_id": customer_id, "businessId": bid}
+                )
+                existing_pass = (customer or {}).get("fitnessPass") or {}
+                pass_expires_at = as_utc_datetime(existing_pass.get("expiresAt"))
+                if not fitness_pass_covers(existing_pass, start):
+                    raise HTTPException(
+                        status_code=409,
+                        detail="The customer has a fitness pass that does not cover this appointment date",
+                    )
+                included_in_pass = True
+                pass_starts_at = as_utc_datetime(existing_pass.get("startsAt"))
+                fitness_pass_id = existing_pass.get("id")
+                if fitness_pass_id is None:
+                    raise HTTPException(
+                        status_code=409,
+                        detail="Unable to link this session to the active fitness pass; please retry",
+                    )
+                purchase_pass = None
+            else:
+                pass_starts_at = start
+                pass_expires_at = purchase_pass["expiresAt"]
+
     appointment = {
         "businessId": bid,
         "customerId": customer_id,
         "customerName": customer_name,
         "serviceId": service["_id"],
         "serviceName": service.get("name", ""),
+        "billingType": service.get("billingType", "per_session"),
         "staffId": selected_staff_id,
         "staffName": staff.get("name", "") if staff else "",
         "startAt": start,
         "endAt": end,
         "status": status,
-        "pricePaise": int(service.get("pricePaise", 0)),
-        "paymentStatus": "unpaid",
+        "pricePaise": 0 if included_in_pass else int(service.get("pricePaise", 0)),
+        "paymentStatus": "included" if included_in_pass else "unpaid",
         "paidAmountPaise": 0,
         "paidAt": None,
+        "fitnessPassId": fitness_pass_id,
+        "includedInFitnessPass": included_in_pass,
+        "fitnessPassPurchase": is_fitness_pass and not included_in_pass,
+        "fitnessPassStatus": (
+            "active" if included_in_pass else "pending_payment" if is_fitness_pass else None
+        ),
+        "fitnessPassStartsAt": pass_starts_at,
+        "fitnessPassExpiresAt": pass_expires_at if is_fitness_pass else None,
         "createdAt": datetime.now(timezone.utc),
         "updatedAt": datetime.now(timezone.utc),
     }
     result = await db.appointments.insert_one(appointment)
     appointment["_id"] = result.inserted_id
+    if purchase_pass is not None:
+        await db.customers.update_one(
+            {
+                "_id": customer_id,
+                "businessId": bid,
+                "fitnessPass.id": purchase_pass["id"],
+                "fitnessPassHistory.id": purchase_pass["id"],
+                "fitnessPass.startsAt": purchase_pass["startsAt"],
+                "fitnessPass.expiresAt": purchase_pass["expiresAt"],
+            },
+            {"$set": {
+                "fitnessPass.purchaseAppointmentId": result.inserted_id,
+                "fitnessPassHistory.$.purchaseAppointmentId": result.inserted_id,
+            }},
+        )
     return appointment
 
 
@@ -501,6 +804,51 @@ async def customer_json(db: AsyncIOMotorDatabase, bid: ObjectId, customer: dict[
     )
     if isinstance(last_visit, datetime) and last_visit.tzinfo is None:
         last_visit = last_visit.replace(tzinfo=timezone.utc)
+    fitness_pass = customer.get("fitnessPass")
+    pass_history = list(customer.get("fitnessPassHistory") or [])
+    if fitness_pass and not any(
+        entry.get("id") == fitness_pass.get("id") for entry in pass_history
+    ):
+        pass_history.append(fitness_pass)
+    now = datetime.now(timezone.utc)
+
+    def serialize_fitness_pass(pass_record: dict[str, Any]) -> dict[str, Any]:
+        pass_start = as_utc_datetime(pass_record.get("startsAt"))
+        pass_expiry = as_utc_datetime(pass_record.get("expiresAt"))
+        pass_status = pass_record.get("status", "expired")
+        if pass_status not in {"pending_payment", "cancelled"} and pass_start and pass_expiry:
+            pass_status = "upcoming" if now < pass_start else "active" if now < pass_expiry else "expired"
+        pass_id = pass_record.get("id")
+        pass_appointments = [
+            item for item in appointments
+            if pass_id is not None and item.get("fitnessPassId") == pass_id
+        ]
+        return {
+            "id": str(pass_id) if pass_id else None,
+            "serviceName": pass_record.get("serviceName", ""),
+            "pricePaise": int(pass_record.get("pricePaise", 0)),
+            "startsAt": pass_start.isoformat() if pass_start else None,
+            "expiresAt": pass_expiry.isoformat() if pass_expiry else None,
+            "status": pass_status,
+            "attendedSessions": sum(
+                item.get("status") == "completed" for item in pass_appointments
+            ),
+            "bookedSessions": sum(
+                item.get("status") != "cancelled" for item in pass_appointments
+            ),
+        }
+
+    serialized_passes = [serialize_fitness_pass(item) for item in pass_history]
+    current_pass = (
+        next(
+            (item for item in serialized_passes if item["id"] == str(fitness_pass.get("id"))),
+            None,
+        )
+        if fitness_pass
+        else None
+    )
+    if fitness_pass and current_pass is None:
+        current_pass = serialize_fitness_pass(fitness_pass)
     return {
         "id": serialize_id(customer),
         "name": customer.get("name", ""),
@@ -509,6 +857,8 @@ async def customer_json(db: AsyncIOMotorDatabase, bid: ObjectId, customer: dict[
         "visits": len(visits),
         "spentPaise": sum(appointment_paid_amount(item) for item in appointments),
         "lastVisitAt": last_visit.isoformat() if last_visit else None,
+        "fitnessPass": current_pass,
+        "fitnessPassHistory": serialized_passes,
     }
 
 
@@ -657,8 +1007,9 @@ async def list_services(user: dict[str, Any] = Depends(current_user)):
 async def create_service(payload: ServiceCreate, user: dict[str, Any] = Depends(current_user)):
     require_owner(user)
     db, bid = user["db"], business_id(user)
-    await require_business(db, bid)
+    business = await require_business(db, bid)
     document = payload.model_dump()
+    validate_service_billing_type(business, document)
     document.update({"businessId": bid, "createdAt": datetime.now(timezone.utc)})
     result = await db.services.insert_one(document)
     document["_id"] = result.inserted_id
@@ -673,6 +1024,10 @@ async def patch_service(
     db, bid = user["db"], business_id(user)
     service = await scoped_service(db, bid, service_id)
     changes = payload.model_dump(exclude_unset=True, exclude_none=True)
+    business = await require_business(db, bid)
+    validate_service_billing_type(
+        business, {**service, **changes}
+    )
     if changes:
         await db.services.update_one({"_id": service["_id"], "businessId": bid}, {"$set": changes})
         service.update(changes)
@@ -1137,28 +1492,104 @@ async def patch_appointment(
         staff_id = changes.get("staffId")
         if "staffId" not in changes:
             staff_id = str(appointment["staffId"]) if appointment.get("staffId") else None
-        start = local_datetime(start_at, business_timezone(business))
+        zone = business_timezone(business)
+        start = local_datetime(start_at, zone)
         end = start + timedelta(minutes=duration_minutes(service))
-        if not within_opening_hours(business, start, end, business_timezone(business)):
+        if business.get("industry") == "clinic" and (
+            start.astimezone(zone).minute != 0
+            or start.astimezone(zone).second != 0
+            or start.astimezone(zone).microsecond != 0
+        ):
+            raise HTTPException(status_code=409, detail="Clinic appointments must start on the hour")
+        if not within_opening_hours(business, start, end, zone):
             raise HTTPException(status_code=409, detail="Appointment is outside business opening hours")
+        staff = None
         if staff_id:
             staff = await scoped_staff(db, bid, staff_id)
+            if not within_staff_hours(business, staff, start, end, zone):
+                raise HTTPException(status_code=409, detail="Appointment is outside the doctor's availability")
             selected_staff_id = staff["_id"]
         else:
             selected_staff_id = None
-        existing = await appointments_for_day(db, bid, start.astimezone(business_timezone(business)).date(), business_timezone(business))
+        existing = await appointments_for_day(db, bid, start.astimezone(zone).date(), zone)
         existing = [item for item in existing if item["_id"] != appointment["_id"]]
         if overlaps(existing, start, end, selected_staff_id):
             raise HTTPException(status_code=409, detail="Appointment overlaps an existing appointment")
+        included_in_pass = bool(appointment.get("includedInFitnessPass"))
+        pass_expiry = None
+        if included_in_pass:
+            if service.get("billingType", "per_session") != "30_day_pass":
+                raise HTTPException(
+                    status_code=409,
+                    detail="A pass-covered session cannot be changed to a per-session service",
+                )
+            customer = await db.customers.find_one({
+                "_id": appointment.get("customerId"),
+                "businessId": bid,
+            })
+            fitness_pass = (customer or {}).get("fitnessPass") or {}
+            pass_expiry = as_utc_datetime(fitness_pass.get("expiresAt"))
+            if not fitness_pass_covers(fitness_pass, start):
+                raise HTTPException(
+                    status_code=409,
+                    detail="The new appointment date is outside the customer's fitness pass",
+                )
+
+        customer_id = appointment.get("customerId")
+        if customer_id and not included_in_pass:
+            customer = await db.customers.find_one({
+                "_id": customer_id,
+                "businessId": bid,
+                "fitnessPass.purchaseAppointmentId": appointment["_id"],
+            })
+            if customer is not None:
+                fitness_pass = customer.get("fitnessPass") or {}
+                pass_expiry = start + timedelta(days=30)
+                await db.customers.update_one(
+                    {"_id": customer_id, "businessId": bid},
+                    {"$set": {
+                        "fitnessPass.startsAt": start,
+                        "fitnessPass.expiresAt": pass_expiry,
+                        "fitnessPass.serviceName": service.get("name", ""),
+                        "fitnessPass.pricePaise": int(service.get("pricePaise", 0)),
+                    }},
+                )
+                pass_id = fitness_pass.get("id")
+                if pass_id is not None:
+                    await db.customers.update_one(
+                        {
+                            "_id": customer_id,
+                            "businessId": bid,
+                            "fitnessPassHistory.id": pass_id,
+                        },
+                        {"$set": {
+                            "fitnessPassHistory.$.startsAt": start,
+                            "fitnessPassHistory.$.expiresAt": pass_expiry,
+                            "fitnessPassHistory.$.serviceName": service.get("name", ""),
+                            "fitnessPassHistory.$.pricePaise": int(service.get("pricePaise", 0)),
+                        }},
+                    )
+                changes.update({
+                    "fitnessPassStartsAt": start,
+                    "fitnessPassExpiresAt": pass_expiry,
+                    "fitnessPassId": pass_id or appointment.get("fitnessPassId"),
+                })
+
         changes.update({
             "serviceId": service["_id"],
             "serviceName": service.get("name", ""),
-            "pricePaise": int(service.get("pricePaise", 0)),
+            "billingType": service.get("billingType", "per_session"),
+            "pricePaise": 0 if included_in_pass else int(service.get("pricePaise", 0)),
             "staffId": selected_staff_id,
             "staffName": staff.get("name", "") if staff_id else "",
             "startAt": start,
             "endAt": end,
         })
+        if included_in_pass:
+            changes.update({
+                "paymentStatus": "included",
+                "fitnessPassExpiresAt": pass_expiry,
+            })
     if status == "cancelled":
         changes["status"] = "cancelled"
     changes["updatedAt"] = datetime.now(timezone.utc)
@@ -1174,6 +1605,40 @@ async def patch_appointment(
         {"_id": appointment["_id"], "businessId": bid}, {"$set": changes}
     )
     appointment.update(changes)
+    if status == "cancelled" and appointment.get("fitnessPassPurchase") and appointment.get("customerId"):
+        pass_id = appointment.get("fitnessPassId")
+        cancellation_query = {
+            "_id": appointment["customerId"],
+            "businessId": bid,
+            "fitnessPass.purchaseAppointmentId": appointment["_id"],
+            "fitnessPass.status": "pending_payment",
+        }
+        cancellation_changes = {"fitnessPass.status": "cancelled"}
+        if pass_id is not None:
+            cancellation_query["fitnessPassHistory.id"] = pass_id
+            cancellation_changes["fitnessPassHistory.$.status"] = "cancelled"
+        await db.customers.update_one(
+            cancellation_query,
+            {"$set": cancellation_changes},
+        )
+    if (
+        appointment.get("status") == "completed"
+        and appointment_payment_status(appointment) == "paid"
+    ):
+        activated_pass = await activate_pending_fitness_pass(db, bid, appointment)
+        if activated_pass is not None:
+            starts_at, expires_at = activated_pass
+            pass_changes = {
+                "fitnessPassStatus": "active",
+                "fitnessPassStartsAt": starts_at,
+                "fitnessPassExpiresAt": expires_at,
+                "updatedAt": datetime.now(timezone.utc),
+            }
+            await db.appointments.update_one(
+                {"_id": appointment["_id"], "businessId": bid},
+                {"$set": pass_changes},
+            )
+            appointment.update(pass_changes)
     return appointment_json(appointment)
 
 

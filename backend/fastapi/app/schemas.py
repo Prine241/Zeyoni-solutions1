@@ -13,6 +13,7 @@ class ServiceCreate(InputModel):
     category: str = Field(default="", max_length=80)
     durationMin: int = Field(gt=0, le=1440)
     pricePaise: int = Field(ge=0)
+    billingType: Literal["per_session", "30_day_pass"] = "per_session"
     active: bool = True
 
 
@@ -21,6 +22,7 @@ class ServicePatch(InputModel):
     category: str | None = Field(default=None, max_length=80)
     durationMin: int | None = Field(default=None, gt=0, le=1440)
     pricePaise: int | None = Field(default=None, ge=0)
+    billingType: Literal["per_session", "30_day_pass"] | None = None
     active: bool | None = None
 
 
@@ -32,7 +34,13 @@ class StaffCreate(InputModel):
     employeeId: str = Field(default="", max_length=80)
     dateOfBirth: date | None = None
     monthlySalaryPaise: int = Field(default=0, ge=0)
+    workingHours: dict[str, list[dict[str, str]]] | None = None
     active: bool = True
+
+    @field_validator("workingHours")
+    @classmethod
+    def validate_working_hours(cls, hours: dict[str, list[dict[str, str]]] | None):
+        return validate_weekly_hours(hours, "workingHours")
 
 
 class StaffPatch(InputModel):
@@ -43,7 +51,13 @@ class StaffPatch(InputModel):
     employeeId: str | None = Field(default=None, max_length=80)
     dateOfBirth: date | None = None
     monthlySalaryPaise: int | None = Field(default=None, ge=0)
+    workingHours: dict[str, list[dict[str, str]]] | None = None
     active: bool | None = None
+
+    @field_validator("workingHours")
+    @classmethod
+    def validate_working_hours(cls, hours: dict[str, list[dict[str, str]]] | None):
+        return validate_weekly_hours(hours, "workingHours")
 
 
 class SubscriptionPaymentCreate(InputModel):
@@ -110,31 +124,47 @@ class BusinessPatch(InputModel):
     @field_validator("openingHours")
     @classmethod
     def validate_opening_hours(cls, hours: dict[str, list[dict[str, str]]] | None):
-        if hours is None:
-            return hours
-        weekdays = {
-            "monday", "tuesday", "wednesday", "thursday",
-            "friday", "saturday", "sunday",
-        }
-        if set(hours) - weekdays:
-            raise ValueError("openingHours keys must be weekday names")
-        for intervals in hours.values():
-            parsed: list[tuple[time, time]] = []
-            for interval in intervals:
-                if set(interval) != {"open", "close"}:
-                    raise ValueError("Each opening interval needs open and close")
-                try:
-                    opens = time.fromisoformat(interval["open"])
-                    closes = time.fromisoformat(interval["close"])
-                except ValueError:
-                    raise ValueError("Opening times must use HH:MM") from None
-                if closes <= opens:
-                    raise ValueError("Opening interval close must be after open")
-                parsed.append((opens, closes))
-            parsed.sort()
-            if any(parsed[index][1] > parsed[index + 1][0] for index in range(len(parsed) - 1)):
-                raise ValueError("Opening intervals cannot overlap")
+        return validate_weekly_hours(hours, "openingHours")
+
+
+def validate_weekly_hours(
+    hours: dict[str, list[dict[str, str]]] | None,
+    field_name: str,
+):
+    if hours is None:
         return hours
+    weekdays = {
+        "monday", "tuesday", "wednesday", "thursday",
+        "friday", "saturday", "sunday",
+    }
+    if set(hours) - weekdays:
+        raise ValueError(f"{field_name} keys must be weekday names")
+    for intervals in hours.values():
+        if field_name == "workingHours" and len(intervals) > 1:
+            raise ValueError("Doctor availability supports one window per weekday")
+        parsed: list[tuple[time, time]] = []
+        for interval in intervals:
+            if set(interval) != {"open", "close"}:
+                raise ValueError("Each working interval needs open and close")
+            try:
+                opens = time.fromisoformat(interval["open"])
+                closes = time.fromisoformat(interval["close"])
+            except ValueError:
+                raise ValueError("Working times must use HH:MM") from None
+            if closes <= opens:
+                raise ValueError("Working interval close must be after open")
+            if field_name == "workingHours" and (
+                opens.minute != 0
+                or opens.second != 0
+                or closes.minute != 0
+                or closes.second != 0
+            ):
+                raise ValueError("Doctor working hours must use whole hours")
+            parsed.append((opens, closes))
+        parsed.sort()
+        if any(parsed[index][1] > parsed[index + 1][0] for index in range(len(parsed) - 1)):
+            raise ValueError("Working intervals cannot overlap")
+    return hours
 
 
 class PublicBooking(InputModel):

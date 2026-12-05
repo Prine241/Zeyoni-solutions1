@@ -1,5 +1,6 @@
 import { useBookingStore } from "../bookingStore";
-import { formatDate, formatTime } from "@/lib/dates";
+import { formatDate, formatTime, toBusinessTime } from "@/lib/dates";
+import { formatMoney } from "@/lib/money";
 
 export default function ConfirmationStep({ business, staff }) {
   const service = useBookingStore((s) => s.service);
@@ -14,6 +15,10 @@ export default function ConfirmationStep({ business, staff }) {
     staffChoice === "any"
       ? staff.find((m) => m.id === slot.staffId)
       : staffChoice;
+  const passExpiry = booking?.fitnessPassExpiresAt
+    ? toBusinessTime(booking.fitnessPassExpiresAt, business.timezone).toFormat("dd LLL yyyy, h:mm a")
+    : null;
+  const passPendingPayment = booking?.fitnessPassStatus === "pending_payment";
 
   return (
     <section className="space-y-5 text-center">
@@ -31,7 +36,22 @@ export default function ConfirmationStep({ business, staff }) {
         <Row label="Service" value={service.name} />
         <Row label="Specialist" value={specialist?.name ?? "Any available"} />
         <Row label="Date" value={formatDate(slot.startAt, business.timezone)} />
-        <Row label="Time" value={formatTime(slot.startAt, business.timezone)} />
+        <Row
+          label="Time"
+          value={business.industry === "clinic"
+            ? toBusinessTime(slot.startAt, business.timezone).toFormat("h a")
+            : formatTime(slot.startAt, business.timezone)}
+        />
+        {service.billingType === "30_day_pass" && (
+          <Row
+            label={booking?.includedInFitnessPass ? "Pass coverage" : "One-time 30-day pass"}
+            value={booking?.includedInFitnessPass
+              ? `Included${passExpiry ? ` through ${passExpiry}` : ""}`
+              : passPendingPayment
+                ? `${formatMoney(service.pricePaise, business.currency || "INR")} · pay in full to activate`
+              : `${formatMoney(service.pricePaise, business.currency || "INR")}${passExpiry ? ` · valid through ${passExpiry}` : ""}`}
+          />
+        )}
       </div>
 
       <button

@@ -1,9 +1,9 @@
 import { DateTime } from "luxon";
 import { useBookingStore } from "../bookingStore";
 import { useAvailability } from "../hooks/useAvailability";
-import { formatTime } from "@/lib/dates";
+import { formatTime, toBusinessTime } from "@/lib/dates";
 
-export default function TimeStep({ slug, timezone }) {
+export default function TimeStep({ slug, timezone, industry }) {
   const service = useBookingStore((s) => s.service);
   const staff = useBookingStore((s) => s.staff);
   const date = useBookingStore((s) => s.date);
@@ -55,7 +55,9 @@ export default function TimeStep({ slug, timezone }) {
               onClick={() => choose({ slot }, "details")}
               className="rounded-lg border bg-white py-2 text-sm font-medium transition hover:border-violet-400 hover:bg-violet-50"
             >
-              {formatTime(slot.startAt, timezone)}
+              {industry === "clinic"
+                ? toBusinessTime(slot.startAt, timezone).toFormat("h a")
+                : formatTime(slot.startAt, timezone)}
             </button>
           ))}
         </div>

@@ -107,13 +107,17 @@ export default function BookingPage() {
           </button>
         )}
 
-        {step === "service" && <ServiceStep services={services} />}
+        {step === "service" && <ServiceStep services={services} currency={business.currency} industry={business.industry} />}
         {step === "staff" && <StaffStep staff={staff} />}
         {step === "date" && <DateStep timezone={business.timezone || DEFAULT_TIMEZONE} />}
         {step === "time" && (
-          <TimeStep slug={slug} timezone={business.timezone || DEFAULT_TIMEZONE} />
+          <TimeStep
+            slug={slug}
+            timezone={business.timezone || DEFAULT_TIMEZONE}
+            industry={business.industry}
+          />
         )}
-        {step === "details" && <DetailsStep slug={slug} />}
+        {step === "details" && <DetailsStep slug={slug} currency={business.currency} industry={business.industry} />}
         {step === "done" && (
           <ConfirmationStep business={business} staff={staff} />
         )}

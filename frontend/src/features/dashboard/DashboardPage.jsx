@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDownToLine, ArrowUpRight, CalendarDays, Clock, DollarSign, TrendingUp, Users } from "lucide-react";
+import { ArrowDownToLine, ArrowUpRight, CalendarDays, Clock, DollarSign, RefreshCw, TrendingUp, Users } from "lucide-react";
 import CreateAppointmentDialog from "@/features/appointments/CreateAppointmentDialog";
 import { dataApi, getApiErrorMessage } from "@/features/api";
 import { DEFAULT_TIMEZONE, formatTime } from "@/lib/dates";
@@ -21,14 +21,37 @@ const industryImages = {
 
 export default function DashboardPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
-  const { data, isLoading, isError, error, refetch } = useQuery({
+  const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
     queryKey: ["dashboard"],
     queryFn: dataApi.getDashboard,
   });
 
-  if (isLoading) return <p className="text-sm text-slate-500">Loading business overview...</p>;
+  if (isLoading) {
+    return (
+      <section className="dashboard-loading-card mx-auto max-w-7xl" aria-live="polite" aria-busy="true">
+        <span className="dashboard-loading-mark" aria-hidden="true"><span /></span>
+        <p className="mt-5 text-sm font-semibold text-slate-800">Preparing your dashboard</p>
+        <p className="mt-1 text-sm text-slate-500">Loading your latest business activity…</p>
+        <div className="mt-7 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-hidden="true">
+          {[0, 1, 2, 3].map((item) => <span key={item} className="dashboard-skeleton h-24 rounded-2xl" />)}
+        </div>
+      </section>
+    );
+  }
   if (isError) {
-    return <section className="rounded-xl border border-rose-200 bg-white p-6"><h1 className="font-semibold">Dashboard unavailable</h1><p className="mt-2 text-sm text-rose-700">{getApiErrorMessage(error, "Unable to load business data.")}</p><button onClick={() => refetch()} className="mt-4 text-sm font-semibold text-violet-700">Try again</button></section>;
+    return (
+      <section className="dashboard-error-card mx-auto max-w-7xl" role="alert">
+        <div className="dashboard-error-icon"><TrendingUp size={22} /></div>
+        <p className="mt-5 text-xs font-bold uppercase tracking-[0.16em] text-violet-700">Workspace connection</p>
+        <h1 className="mt-2 text-2xl font-bold">Dashboard temporarily unavailable</h1>
+        <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">{getApiErrorMessage(error, "Unable to load your business overview. Please try again.")}</p>
+        <button type="button" onClick={() => refetch()} disabled={isFetching} className="dashboard-retry-button mt-6">
+          <RefreshCw size={16} className={isFetching ? "animate-spin" : ""} />
+          {isFetching ? "Reconnecting…" : "Try again"}
+        </button>
+        <p className="mt-4 text-xs text-slate-400">Your business data is unchanged. The page will refresh when the service is available.</p>
+      </section>
+    );
   }
 
   const { business, metrics, appointments } = data;
@@ -66,41 +89,41 @@ export default function DashboardPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
+    <div className="dashboard-page mx-auto max-w-7xl space-y-6">
       <CreateAppointmentDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />
-      <section className="relative isolate min-h-[300px] overflow-hidden rounded-3xl bg-slate-900 shadow-lg">
+      <section className="dashboard-hero relative isolate min-h-[310px] overflow-hidden rounded-[28px] bg-slate-900 shadow-lg">
         <img src={heroImage.src} alt={heroImage.alt} className="absolute inset-0 -z-20 h-full w-full object-cover"/>
-        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-slate-950/90 via-slate-950/65 to-slate-900/15"/>
-        <div className="flex min-h-[300px] flex-col justify-between gap-8 p-7 text-white sm:p-10">
+        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#111027]/95 via-[#17152e]/75 to-[#211b43]/15"/>
+        <div className="flex min-h-[310px] flex-col justify-between gap-8 p-6 text-white sm:p-9 lg:p-10">
           <div className="max-w-2xl">
-            <p className="text-sm font-semibold tracking-wide text-violet-200">YOUR BUSINESS, IN FOCUS</p>
-            <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">{business?.name || "Business overview"}</h1>
-            <p className="mt-3 max-w-xl text-sm leading-6 text-slate-200 sm:text-base">A clear view of today’s bookings, revenue, and the people who make your business thrive.</p>
+            <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-semibold tracking-[0.14em] text-violet-100 backdrop-blur-sm">BUSINESS OVERVIEW <span className="h-1.5 w-1.5 rounded-full bg-emerald-300"/></p>
+            <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">{business?.name || "Business overview"}</h1>
+            <p className="mt-3 max-w-xl text-sm leading-6 text-slate-200 sm:text-base">Your day at a glance: bookings, revenue, and the people who keep your business moving.</p>
           </div>
           <div className="flex flex-wrap items-end justify-between gap-4">
-            <p className="text-xs text-slate-300">Photo via Unsplash</p>
-            <div className="flex flex-wrap gap-3">
-              <button onClick={exportSnapshot} className="flex items-center gap-2 rounded-lg border border-white/40 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20"><ArrowDownToLine size={17}/>Download overview</button>
-              <button onClick={() => setDialogOpen(true)} className="rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-violet-50">+ New {isFitness ? "session" : "appointment"}</button>
+            <p className="text-xs text-slate-300">A focused view of today’s business</p>
+            <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+              <button type="button" onClick={exportSnapshot} className="dashboard-action-button dashboard-action-secondary flex items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20"><ArrowDownToLine size={17}/>Download overview</button>
+              <button type="button" onClick={() => setDialogOpen(true)} className="dashboard-action-button dashboard-action-primary rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-lg shadow-slate-950/10 transition hover:-translate-y-0.5 hover:bg-violet-50">+ New {isFitness ? "session" : "appointment"}</button>
             </div>
           </div>
         </div>
       </section>
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map(({ label, value, icon: Icon, color }) => (
-          <article key={label} className="rounded-2xl border border-slate-200/80 bg-white/95 p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-            <div className={`grid h-10 w-10 place-items-center rounded-lg ${color}`}><Icon size={20}/></div>
-            <p className="mt-5 text-2xl font-bold">{value}</p><p className="mt-1 text-sm text-slate-500">{label}</p>
+          <article key={label} className="dashboard-stat-card rounded-2xl border border-slate-200/80 bg-white/95 p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+            <div className={`grid h-11 w-11 place-items-center rounded-2xl ${color}`}><Icon size={20}/></div>
+            <p className="mt-5 text-2xl font-bold tracking-tight">{value}</p><p className="mt-1 text-sm text-slate-500">{label}</p>
           </article>
         ))}
       </section>
       <section className="grid gap-6 xl:grid-cols-[2fr_1fr]">
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white/95 shadow-sm">
-          <div className="flex items-center justify-between border-b px-5 py-4"><h2 className="font-semibold">Today's {appointmentTerm}</h2><Link to="/calendar" className="text-sm font-semibold text-violet-700 hover:underline">View calendar</Link></div>
+        <div className="dashboard-panel overflow-hidden rounded-2xl border border-slate-200 bg-white/95 shadow-sm">
+          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4"><div><p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">Schedule</p><h2 className="mt-1 font-semibold">Today's {appointmentTerm}</h2></div><Link to="/calendar" className="text-sm font-semibold text-violet-700 hover:underline">View calendar</Link></div>
           {appointments.length ? <div className="divide-y">
             {appointments.map((appointment) => (
               <div key={appointment.id} className="grid grid-cols-[68px_1fr_1fr_auto] items-center gap-3 px-5 py-4 text-sm">
-                <span className="font-semibold">{formatTime(appointment.startAt, timezone)}</span>
+                <span className="font-semibold text-violet-700">{formatTime(appointment.startAt, timezone)}</span>
                 <div><p className="font-medium">{appointment.customerName}</p><p className="text-xs text-slate-500">{appointment.serviceName}</p></div>
                 <p className="text-slate-600">{appointment.staffName}</p>
                 <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium capitalize text-slate-700">{appointment.status.replaceAll("_", " ")}</span>
@@ -108,7 +131,7 @@ export default function DashboardPage() {
             ))}
           </div> : <div className="p-8 text-center"><p className="font-medium">Nothing scheduled today</p><p className="mt-1 text-sm text-slate-500">Your appointments will appear here when customers book.</p></div>}
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white/95 p-5 shadow-sm"><h2 className="font-semibold">Quick overview</h2><p className="mt-1 text-sm text-slate-500">Live business data</p><div className="mt-5 space-y-5">{[
+        <div className="dashboard-panel rounded-2xl border border-slate-200 bg-white/95 p-5 shadow-sm"><p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">At a glance</p><h2 className="mt-1 font-semibold">Quick overview</h2><p className="mt-1 text-sm text-slate-500">A live snapshot of your business</p><div className="mt-5 space-y-5">{[
           ["Available services", metrics.activeServicesCount],
           ["Team members", metrics.staffCount],
           ["Bookings today", metrics.appointmentsToday],

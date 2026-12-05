@@ -39,7 +39,7 @@ export default function CalendarPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5">
+    <div className="calendar-page mx-auto max-w-7xl space-y-5">
       <CreateAppointmentDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />
       <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-sm text-slate-500">Schedule</p><h1 className="mt-1 text-2xl font-bold">Calendar</h1></div><div className="flex gap-2"><button aria-label="Previous month" onClick={() => changeMonth(-1)} className="rounded-lg border bg-white p-2.5"><ChevronLeft size={18}/></button><button onClick={() => setMonth(today.startOf("month"))} className="rounded-lg border bg-white px-3 text-sm">Today</button><button aria-label="Next month" onClick={() => changeMonth(1)} className="rounded-lg border bg-white p-2.5"><ChevronRight size={18}/></button><button onClick={() => setDialogOpen(true)} className="flex items-center gap-2 rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white"><Plus size={17}/>Appointment</button></div></div>
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white/95 shadow-sm">
@@ -53,7 +53,7 @@ export default function CalendarPage() {
             const dayAppointments = appointmentsByDay[day] || [];
             return <div key={`${firstDay.year}-${firstDay.month}-${index}`} className="min-h-28 border-b border-r p-2">
               {day && <><span className={`grid h-7 w-7 place-items-center rounded-full text-sm ${isToday ? "bg-violet-700 font-semibold text-white" : ""}`}>{day}</span><div className="mt-1 space-y-1">
-                {dayAppointments.slice(0, 3).map((appointment) => <div key={appointment.id} title={`${appointment.customerName} · ${appointment.serviceName}`} className="truncate rounded-md border-l-2 border-violet-500 bg-violet-50 px-1.5 py-1 text-[11px] text-violet-800">{toBusinessTime(appointment.startAt, timezone).toFormat("h:mm a")} {appointment.customerName}</div>)}
+                {dayAppointments.slice(0, 3).map((appointment) => <div key={appointment.id} title={`${appointment.customerName} · ${appointment.serviceName}`} className="truncate rounded-md border-l-2 border-violet-500 bg-violet-50 px-1.5 py-1 text-[11px] text-violet-800">{toBusinessTime(appointment.startAt, timezone).toFormat(business?.industry === "clinic" ? "h a" : "h:mm a")} {appointment.customerName}</div>)}
                 {dayAppointments.length > 3 && <p className="text-[11px] text-slate-500">+{dayAppointments.length - 3} more</p>}
               </div></>}
             </div>;
