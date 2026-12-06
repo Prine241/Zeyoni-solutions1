@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const bcrypt = require('bcryptjs');
 const express = require('express');
+const cors = require('cors');
 const cookieParser = require('cookie-parser');
 const { ObjectId } = require('mongodb');
 const {
@@ -71,6 +72,10 @@ function createApp(config) {
   const requireAccess = requireAccessToken(config);
 
   app.disable('x-powered-by');
+  app.use(cors({
+    origin: config.corsOrigin,
+    credentials: true,
+  }));
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
 

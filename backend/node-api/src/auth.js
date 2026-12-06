@@ -30,10 +30,11 @@ function hashToken(token) {
 }
 
 function cookieOptions(config, maxAge) {
+  const production = config.nodeEnv === 'production';
   return {
     httpOnly: true,
-    secure: config.nodeEnv === 'production',
-    sameSite: 'lax',
+    secure: production,
+    sameSite: production ? 'none' : 'lax',
     path: '/',
     maxAge: maxAge * 1000,
   };

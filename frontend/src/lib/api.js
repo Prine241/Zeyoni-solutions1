@@ -1,8 +1,8 @@
 import axios from "axios";
 
 export const api = axios.create({
-  baseURL: "/api",
-  withCredentials: true, // sends the httpOnly refresh cookie
+  baseURL: import.meta.env.VITE_API_URL || "/api",
+  withCredentials: true,
   timeout: 15000,
 });
 
