@@ -75,17 +75,20 @@ export default function HomePage() {
               <div className="flex h-14 items-center justify-between border-b border-slate-200/80 bg-white px-5">
                 <div className="flex items-center gap-2.5">
                   <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-[#17152b] text-xs font-black text-white">Z</span>
-                  <div><p className="text-xs font-bold">Zeyoni Studio</p><p className="text-[10px] text-slate-400">Sample dashboard</p></div>
+                  <div><p className="text-xs font-bold">Zeyoni Studio</p><p className="text-[10px] text-slate-400">Workspace preview</p></div>
                 </div>
-                <div className="flex -space-x-2">
-                  {["AM", "RK", "SJ"].map((initial, index) => (
-                    <span key={initial} className={`grid h-7 w-7 place-items-center rounded-full border-2 border-white text-[9px] font-bold ${["bg-violet-100 text-violet-700", "bg-rose-100 text-rose-700", "bg-emerald-100 text-emerald-700"][index]}`}>{initial}</span>
-                  ))}
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700">DEMO</span>
+                  <div className="flex -space-x-2">
+                    {["AM", "RK", "SJ"].map((initial, index) => (
+                      <span key={initial} className={`grid h-7 w-7 place-items-center rounded-full border-2 border-white text-[9px] font-bold ${["bg-violet-100 text-violet-700", "bg-rose-100 text-rose-700", "bg-emerald-100 text-emerald-700"][index]}`}>{initial}</span>
+                    ))}
+                  </div>
                 </div>
               </div>
               <div className="p-4 sm:p-5">
                 <div className="grid grid-cols-3 gap-2.5">
-                  {[["Bookings", "24", "+18%"], ["Revenue", "$8.4k", "+12%"], ["Customers", "1.2k", "+9%"]].map(([label, value, change]) => (
+                  {[["Bookings", "24", "+18%"], ["Revenue", "₹8.4k", "+12%"], ["Customers", "1.2k", "+9%"]].map(([label, value, change]) => (
                     <div key={label} className="rounded-2xl border border-slate-200/70 bg-white p-3 sm:p-4">
                       <p className="text-[10px] font-semibold text-slate-400 sm:text-xs">{label}</p>
                       <p className="mt-2 text-lg font-bold sm:text-2xl">{value}</p>
