@@ -30,3 +30,29 @@ test('MONGO_URI takes precedence and MONGODB_URI remains a fallback', () => {
     }
   }
 });
+
+test('production requires an explicit FastAPI upstream URL', () => {
+  const previous = {
+    MONGO_URI: process.env.MONGO_URI,
+    MONGODB_URI: process.env.MONGODB_URI,
+    MONGODB_DB: process.env.MONGODB_DB,
+    JWT_SECRET: process.env.JWT_SECRET,
+    NODE_ENV: process.env.NODE_ENV,
+    FASTAPI_URL: process.env.FASTAPI_URL,
+  };
+
+  try {
+    process.env.MONGO_URI = 'mongodb://localhost/test';
+    process.env.MONGODB_DB = 'test';
+    process.env.JWT_SECRET = 'test-secret-with-more-than-thirty-two-characters';
+    process.env.NODE_ENV = 'production';
+    delete process.env.FASTAPI_URL;
+
+    assert.throws(loadConfig, /Missing required environment variable: FASTAPI_URL/);
+  } finally {
+    for (const [name, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+});

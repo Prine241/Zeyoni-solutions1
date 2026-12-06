@@ -22,7 +22,11 @@ function loadConfig() {
     throw new Error('JWT_SECRET must be at least 32 characters long');
   }
 
-  const fastApiUrl = process.env.FASTAPI_URL || 'http://127.0.0.1:8000';
+  const fastApiUrl = process.env.FASTAPI_URL
+    || (process.env.NODE_ENV === 'production' ? '' : 'http://127.0.0.1:8000');
+  if (!fastApiUrl) {
+    throw new Error('Missing required environment variable: FASTAPI_URL');
+  }
   try {
     new URL(fastApiUrl);
   } catch {
