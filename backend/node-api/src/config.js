@@ -41,10 +41,16 @@ function loadConfig() {
     throw new Error('APP_BASE_URL must be a valid URL');
   }
   const corsOrigin = process.env.CORS_ORIGIN || appBaseUrl;
-  try {
-    new URL(corsOrigin);
-  } catch {
-    throw new Error('CORS_ORIGIN must be a valid URL');
+  const corsOrigins = corsOrigin
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+  for (const origin of corsOrigins) {
+    try {
+      new URL(origin);
+    } catch {
+      throw new Error('CORS_ORIGIN must contain valid URLs');
+    }
   }
 
   return {
@@ -55,7 +61,8 @@ function loadConfig() {
     jwtSecret,
     fastApiUrl: fastApiUrl.replace(/\/+$/, ''),
     appBaseUrl: appBaseUrl.replace(/\/+$/, ''),
-    corsOrigin: corsOrigin.replace(/\/+$/, ''),
+    corsOrigin,
+    corsOrigins,
     issuer: 'zeyoni',
   };
 }
