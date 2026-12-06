@@ -48,7 +48,11 @@ function createDataProxy(config, requireAccessToken) {
         });
         response.status(upstream.status);
         response.end(Buffer.from(await upstream.arrayBuffer()));
-      } catch {
+      } catch (error) {
+        console.error(
+          'FastAPI upstream request failed:',
+          error.cause?.code || error.code || error.name,
+        );
         if (!response.headersSent) {
           response.status(502).json({
             error: 'upstream_unavailable',
