@@ -23,10 +23,9 @@ function loadConfig() {
   }
 
   const fastApiUrl = process.env.FASTAPI_URL
-    || (process.env.NODE_ENV === 'production' ? '' : 'http://127.0.0.1:8000');
-  if (!fastApiUrl) {
-    throw new Error('Missing required environment variable: FASTAPI_URL');
-  }
+    || (process.env.NODE_ENV === 'production'
+      ? 'https://zeyoni-solutions1-5.onrender.com'
+      : 'http://127.0.0.1:8000');
   try {
     new URL(fastApiUrl);
   } catch {

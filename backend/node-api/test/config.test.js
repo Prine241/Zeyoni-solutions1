@@ -31,7 +31,7 @@ test('MONGO_URI takes precedence and MONGODB_URI remains a fallback', () => {
   }
 });
 
-test('production requires an explicit FastAPI upstream URL', () => {
+test('production uses the deployed FastAPI URL unless explicitly overridden', () => {
   const previous = {
     MONGO_URI: process.env.MONGO_URI,
     MONGODB_URI: process.env.MONGODB_URI,
@@ -48,7 +48,9 @@ test('production requires an explicit FastAPI upstream URL', () => {
     process.env.NODE_ENV = 'production';
     delete process.env.FASTAPI_URL;
 
-    assert.throws(loadConfig, /Missing required environment variable: FASTAPI_URL/);
+    assert.equal(loadConfig().fastApiUrl, 'https://zeyoni-solutions1-5.onrender.com');
+    process.env.FASTAPI_URL = 'https://fastapi.example';
+    assert.equal(loadConfig().fastApiUrl, 'https://fastapi.example');
   } finally {
     for (const [name, value] of Object.entries(previous)) {
       if (value === undefined) delete process.env[name];
