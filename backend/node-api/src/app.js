@@ -77,8 +77,10 @@ function createApp(config) {
       if (!origin) return callback(null, true);
 
       const allowed = config.corsOrigins.includes(origin)
-        || /^https:\/\/zeyoni-solutions1(?:-[a-z0-9]+)?\.vercel\.app$/i.test(origin);
-      return allowed ? callback(null, true) : callback(new Error('Origin not allowed by CORS'));
+        || /^https:\/\/zeyoni-solutions1(?:-[a-z0-9]+(?:-[a-z0-9]+)*)?\.vercel\.app$/i.test(origin);
+      return allowed
+        ? callback(null, true)
+        : callback(new Error(`Origin not allowed by CORS: ${origin}`));
     },
     credentials: true,
   }));
