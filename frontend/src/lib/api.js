@@ -2,7 +2,11 @@ import axios from "axios";
 
 function resolveApiBaseUrl() {
   const configured = import.meta.env.VITE_API_URL?.trim();
-  if (!configured) return "/api";
+  if (!configured) {
+    return import.meta.env.PROD
+      ? "https://zeyoni-solutions1-6.onrender.com/api"
+      : "/api";
+  }
 
   const baseUrl = configured.replace(/\/+$/, "");
   return /\/api$/i.test(baseUrl) ? baseUrl : `${baseUrl}/api`;
